@@ -1,0 +1,31 @@
+{
+  "name": "obsidian-fuzion-tracker",
+  "version": "0.1.0",
+  "description": "FUZION RPG statblocks and initiative tracker for Obsidian (combines Initiative Tracker + Fantasy Statblocks ideas).",
+  "main": "main.js",
+  "scripts": {
+    "dev": "node esbuild.config.mjs",
+    "build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
+    "test": "npm run test:core && npm run test:tracker && npm run test:form && npm run test:bestiary && npm run test:updates",
+    "test:core": "esbuild test/core.test.ts --bundle --platform=node --format=cjs --outfile=test/.core.cjs --log-level=warning && node --test test/.core.cjs && rm -f test/.core.cjs",
+    "test:tracker": "esbuild test/tracker.test.ts --bundle --platform=node --format=cjs --alias:obsidian=./test/stubs/obsidian.ts --outfile=test/.tracker.cjs --log-level=warning && node --test test/.tracker.cjs && rm -f test/.tracker.cjs",
+    "test:form": "esbuild test/form.test.ts --bundle --platform=node --format=cjs --alias:obsidian=./test/stubs/obsidian.ts --outfile=test/.form.cjs --log-level=warning && node --test test/.form.cjs && rm -f test/.form.cjs",
+    "test:bestiary": "esbuild test/bestiary.test.ts --bundle --platform=node --format=cjs --outfile=test/.bestiary.cjs --log-level=warning && node --test test/.bestiary.cjs && rm -f test/.bestiary.cjs",
+    "test:updates": "esbuild test/updates.test.ts --bundle --platform=node --format=cjs --outfile=test/.updates.cjs --log-level=warning && node --test test/.updates.cjs && rm -f test/.updates.cjs",
+    "release": "node scripts/release.mjs"
+  },
+  "keywords": [
+    "obsidian",
+    "plugin",
+    "ttrpg",
+    "fuzion"
+  ],
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^20.11.0",
+    "builtin-modules": "^3.3.0",
+    "esbuild": "^0.21.5",
+    "obsidian": "latest",
+    "typescript": "^5.4.5"
+  }
+}

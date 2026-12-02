@@ -1,0 +1,236 @@
+/* ===== FUZION: карточка юнита (пергаментный стиль) ===== */
+.fz-card {
+  --fz-ink: #7a1d0e;
+  --fz-text: #2a1a12;
+  --fz-blue: #3fa7e0;
+  position: relative;
+  max-width: 440px;
+  margin: 10px 0;
+  padding: 14px 18px 16px;
+  background: #fdf0da;
+  color: var(--fz-text);
+  border-top: 2px solid #b8893f;
+  border-bottom: 2px solid #b8893f;
+  box-shadow: 0 0 10px rgba(0,0,0,0.35);
+  font-family: "Segoe UI", Calibri, Arial, sans-serif;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.fz-card-pc { --fz-ink: #1f5e2e; }
+
+.fz-card-head { display: flex; align-items: center; gap: 10px; }
+.fz-card-img { width: 56px; height: 56px; object-fit: cover; border-radius: 4px; border: 1px solid #b8893f; }
+.fz-card-title {
+  font-family: "Bookman Old Style", Georgia, "Times New Roman", serif;
+  font-variant: small-caps;
+  font-weight: 700;
+  font-size: 27px;
+  color: var(--fz-ink);
+  letter-spacing: 0.02em;
+  line-height: 1.1;
+}
+.fz-card-sub { font-style: italic; font-size: 12px; color: #5a4636; margin: 2px 0 4px; }
+
+.fz-rule {
+  height: 3px;
+  margin: 8px 0;
+  background: linear-gradient(to right, var(--fz-ink), #c0603a 45%, rgba(253,240,218,0) 100%);
+  border-radius: 2px;
+}
+
+.fz-line { display: flex; align-items: baseline; gap: 6px; padding: 1px 0; }
+.fz-line-label { font-weight: 700; color: var(--fz-ink); white-space: nowrap; }
+.fz-line-value { font-weight: 400; }
+.fz-line-extra { margin-left: auto; white-space: nowrap; }
+.fz-line-extra .fz-line-label { font-weight: 700; color: var(--fz-ink); }
+.fz-line-text { display: block; }
+
+.fz-chars { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 6px 14px; }
+.fz-char-title {
+  font-family: "Bookman Old Style", Georgia, serif;
+  font-variant: small-caps;
+  font-style: italic;
+  color: var(--fz-ink);
+  font-size: 13px;
+  border-bottom: 1px solid #d9b98a;
+  margin-bottom: 2px;
+}
+.fz-char-row { display: flex; justify-content: space-between; }
+.fz-char-label { color: #4a3425; }
+.fz-char-value { font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.fz-actions-title {
+  font-family: "Bookman Old Style", Georgia, serif;
+  font-variant: small-caps;
+  font-size: 18px;
+  color: var(--fz-ink);
+  border-bottom: 1px solid var(--fz-text);
+  margin: 6px 0 4px;
+  padding-bottom: 1px;
+}
+.fz-action-row { padding: 3px 0; }
+.fz-action-name { color: var(--fz-blue); font-style: italic; font-weight: 700; }
+.fz-action-body { color: var(--fz-text); }
+.fz-action-note { color: #5a4636; font-style: italic; }
+.fz-card-notes { font-style: italic; white-space: pre-wrap; color: #4a3425; }
+.fz-card-foot { margin-top: 10px; text-align: right; font-size: 11px; font-style: italic; color: #7a6250; }
+.fz-action-row { margin-bottom: 2px; }
+
+/* ===== FUZION: трекер ===== */
+.fz-encounter { border: 1px solid var(--background-modifier-border); border-radius: 8px; padding: 10px 12px; margin: 8px 0; }
+.fz-enc-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.fz-enc-head h3 { margin: 0; }
+.fz-enc-round { color: var(--text-muted); }
+.fz-enc-bar { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.fz-btn { cursor: pointer; }
+.fz-btn-primary { background: var(--interactive-accent); color: var(--text-on-accent); }
+.fz-btn-danger { color: var(--text-error); }
+.fz-btn-warn { color: var(--text-warning); }
+.fz-empty { color: var(--text-muted); padding: 12px 0; text-align: center; }
+.fz-table { width: 100%; border-collapse: collapse; }
+.fz-table th, .fz-table td { padding: 4px 6px; border-bottom: 1px solid var(--background-modifier-border); vertical-align: top; text-align: left; }
+.fz-table th { font-size: 0.8em; color: var(--text-muted); font-weight: 600; }
+.fz-row.fz-active { background: var(--background-modifier-hover); box-shadow: inset 3px 0 0 var(--text-accent); }
+.fz-row.fz-dead { opacity: 0.45; text-decoration: line-through; }
+.fz-init-input { width: 4.5em; }
+.fz-amount { width: 4.5em; }
+.fz-name-line { display: flex; align-items: center; gap: 6px; }
+.fz-tag { font-size: 0.72em; padding: 0 6px; border-radius: 4px; background: var(--color-green, #3fa34d); color: #fff; }
+.fz-meta { color: var(--text-muted); font-size: 0.82em; }
+.fz-details { margin-top: 4px; }
+.fz-details summary { cursor: pointer; color: var(--text-muted); font-size: 0.85em; }
+.fz-hp span { font-variant-numeric: tabular-nums; font-weight: 600; }
+.fz-bar { height: 6px; background: var(--background-modifier-border); border-radius: 3px; overflow: hidden; margin-top: 2px; width: 90px; }
+.fz-bar-fill { height: 100%; background: var(--text-accent); }
+.fz-status { font-size: 0.8em; padding: 1px 6px; border-radius: 4px; border: 1px solid var(--background-modifier-border); white-space: nowrap; }
+.fz-status-stunned { color: var(--text-warning); }
+.fz-status-critical { color: var(--text-error); }
+.fz-status-dead { color: var(--text-error); }
+.fz-dmg-cell { white-space: nowrap; }
+.fz-row-tools { white-space: nowrap; }
+.fz-actions { display: grid; gap: 6px; margin-top: 10px; }
+.fz-action { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.fz-select { max-width: 200px; }
+.fz-log { margin-top: 10px; font-size: 0.9em; }
+.fz-log h4 { margin: 0 0 4px; }
+.fz-log ul { margin: 0 0 0 18px; }
+.fz-warn { color: var(--text-warning); margin: 4px 0; }
+.fz-error { color: var(--text-error); border: 1px solid var(--text-error); padding: 6px; border-radius: 6px; }
+
+/* ===== форма добавления участника ===== */
+.fz-modal { max-width: 640px; }
+.fz-modal h4 { margin: 14px 0 4px; }
+.fz-modal-hint { color: var(--text-muted); font-size: 0.9em; }
+.fz-modal-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.fz-grid-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.fz-grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.fz-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.fz-field { display: flex; flex-direction: column; gap: 2px; }
+.fz-field label { font-size: 0.8em; color: var(--text-muted); }
+.fz-field input { width: 100%; }
+.fz-rows { display: grid; gap: 6px; }
+.fz-row-edit { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.fz-input-wide { flex: 1 1 160px; }
+.fz-input-small { width: 90px; }
+.fz-row-del { color: var(--text-error); }
+
+/* ===== форма: блок-предпросмотр и защита ===== */
+.fz-preview { white-space: pre-wrap; font-size: 0.85em; max-height: 260px; overflow: auto; background: var(--background-secondary); padding: 8px; border-radius: 6px; }
+.fz-defense { margin: 8px 0; padding: 6px 10px; border: 1px dashed var(--background-modifier-border); border-radius: 6px; }
+.fz-defense-title { font-size: 0.8em; color: var(--text-muted); }
+.fz-defense-value { font-weight: 700; font-variant-numeric: tabular-nums; }
+.fz-input-desc { flex: 1 1 100%; min-width: 0; }
+.fz-grid-3 { grid-template-columns: repeat(3, 1fr); }
+
+/* ===== FUZION: компактная таблица в заметке и трекер в панели ===== */
+.fz-encounter-note { margin: 8px 0; }
+.fz-note-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.fz-note-table th {
+  background: #6b1f22;
+  color: #fff;
+  text-align: left;
+  padding: 5px 8px;
+  font-weight: 600;
+}
+.fz-note-table td {
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--background-modifier-border);
+  vertical-align: top;
+}
+.fz-note-list { list-style: none; margin: 0; padding: 0; }
+.fz-note-list li { margin: 2px 0; }
+.fz-note-list li::before { content: "◆"; color: #b33a3a; margin-right: 6px; font-size: 9px; }
+.fz-launch { white-space: nowrap; text-align: center; }
+
+.fz-panel { padding: 6px 8px; font-size: 13px; }
+.fz-panel .fz-enc-head { display: flex; justify-content: space-between; align-items: baseline; }
+.fz-panel .fz-enc-head h3 { margin: 0; font-size: 18px; color: #c0392b; }
+.fz-panel .fz-enc-bar { gap: 4px; margin: 6px 0; flex-wrap: wrap; }
+.fz-panel .fz-enc-bar .fz-btn { padding: 2px 8px; font-size: 12px; }
+.fz-panel .fz-table th,
+.fz-panel .fz-table td { padding: 4px 6px; }
+.fz-panel .fz-init-input { width: 3.5em; }
+.fz-panel .fz-hp { min-width: 56px; }
+.fz-panel .fz-menu-cell { width: 28px; text-align: center; }
+.fz-panel .fz-btn-icon { padding: 0 6px; }
+.fz-panel .fz-row-actions td { background: var(--background-secondary); padding: 6px 8px; }
+.fz-panel .fz-row-actions .fz-dmg-cell { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.fz-panel .fz-row-actions .fz-details { margin-top: 6px; }
+.fz-panel .fz-section { margin: 8px 0; }
+.fz-panel .fz-section > summary { cursor: pointer; font-weight: 600; color: var(--text-muted); }
+
+/* ===== Компактный вид трекера: мелкий шрифт, плотные строки ===== */
+.fz-panel { font-size: 12px; line-height: 1.25; padding: 4px 6px; }
+.fz-panel .fz-enc-head { margin-bottom: 2px; }
+.fz-panel .fz-enc-head h3 { font-size: 14px; font-weight: 600; }
+.fz-panel .fz-enc-round { font-size: 11px; color: var(--text-muted); margin-left: 6px; }
+.fz-panel .fz-enc-bar { gap: 3px; margin: 4px 0; }
+.fz-panel .fz-enc-bar .fz-btn { padding: 1px 6px; font-size: 11px; line-height: 1.3; }
+.fz-panel .fz-table { font-size: 12px; }
+.fz-panel .fz-table th { font-size: 10px; padding: 2px 4px; }
+.fz-panel .fz-table td { padding: 2px 4px; }
+.fz-panel .fz-table tr.fz-row td { padding-top: 3px; padding-bottom: 3px; }
+.fz-panel .fz-name-line b { font-size: 12px; font-weight: 600; }
+.fz-panel .fz-name-cell { min-width: 110px; }
+.fz-panel .fz-meta { font-size: 10px; white-space: nowrap; }
+.fz-panel .fz-tag { font-size: 9px; }
+.fz-panel .fz-init-input { width: 2.8em; height: 20px; font-size: 12px; padding: 0 3px; }
+.fz-panel .fz-hp span { font-size: 12px; }
+.fz-panel .fz-bar { width: 56px; height: 3px; margin-top: 1px; }
+.fz-panel .fz-hp { min-width: 0; }
+.fz-panel .fz-btn-icon { padding: 0 4px; font-size: 11px; }
+.fz-panel .fz-menu-cell { width: 20px; padding-left: 0; padding-right: 2px; }
+.fz-panel .fz-section { margin: 4px 0; font-size: 11px; }
+.fz-panel .fz-section > summary { font-size: 11px; }
+.fz-panel .fz-row-actions td { padding: 4px 6px; }
+.fz-panel .fz-row-actions .fz-btn { padding: 1px 5px; font-size: 11px; }
+.fz-panel .fz-row-actions .fz-amount { width: 3.5em; height: 20px; font-size: 11px; }
+.fz-panel .fz-details summary { font-size: 11px; }
+.fz-encounter-note .fz-note-table { font-size: 12px; }
+.fz-encounter-note .fz-note-table th { padding: 3px 6px; font-size: 11px; }
+.fz-encounter-note .fz-note-table td { padding: 3px 6px; }
+.fz-encounter-note .fz-note-list li { margin: 1px 0; }
+
+/* ===== Состояния и меню участника ===== */
+.fz-menu-cell { white-space: nowrap; text-align: right; }
+.fz-menu-cell .fz-btn { display: inline-block; margin: 0 1px; }
+.fz-cond-tags { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 2px; }
+.fz-cond-tag {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: 4px;
+  font-size: 10px;
+  line-height: 1.5;
+  background: #6b1f22;
+  color: #fff;
+}
+.fz-panel .fz-cond-tag { font-size: 10px; }
+.fz-cond-row { display: flex; flex-direction: column; gap: 2px; padding: 6px 0; border-bottom: 1px solid var(--background-modifier-border); }
+.fz-cond-row label { display: flex; align-items: center; gap: 6px; }
+
+/* ===== Выбор участника и карточка внизу панели ===== */
+.fz-name-cell { cursor: pointer; }
+.fz-panel .fz-row.fz-selected td { background: var(--background-modifier-hover); }
+.fz-card-slot { margin-top: 8px; border-top: 1px solid var(--background-modifier-border); padding-top: 6px; }
+.fz-card-slot-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+.fz-card-slot .fz-card { max-width: 100%; margin: 0; font-size: 12px; }

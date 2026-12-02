@@ -1,0 +1,9 @@
+{
+  "id": "fuzion-tracker",
+  "name": "FUZION Statblocks & Initiative",
+  "version": "0.1.0",
+  "minAppVersion": "1.4.0",
+  "description": "Статблоки и трекер инициативы для НРИ по системе FUZION.",
+  "author": "You",
+  "isDesktopOnly": false
+}

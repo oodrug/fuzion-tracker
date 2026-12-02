@@ -1,0 +1,8 @@
+node_modules
+main.js
+test/.build.cjs
+test/.core.cjs
+test/.tracker.cjs
+test/.form.cjs
+test/.bestiary.cjs
+test/.updates.cjs
