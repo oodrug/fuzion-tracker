@@ -5,6 +5,9 @@
 
 export const PLUGIN_FILES = ["main.js", "manifest.json", "styles.css"] as const;
 
+/** Репозиторий для обновлений по умолчанию. */
+export const DEFAULT_REPO = "oodrug/fuzion-tracker";
+
 /** Ответ сети: статус и текст. Для Obsidian — requestUrl({ url, throw: false }). */
 export type Fetcher = (url: string) => Promise<{ status: number; text: string }>;
 

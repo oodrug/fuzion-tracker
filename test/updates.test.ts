@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  normalizeRepo, parseVersion, isNewer, pickAssets, checkForUpdate, installRelease,
+  normalizeRepo, parseVersion, isNewer, pickAssets, checkForUpdate, installRelease, DEFAULT_REPO,
   Fetcher, Writer, ReleaseAssets,
 } from "../src/updates";
 
@@ -151,4 +151,9 @@ test("installRelease: при ошибке загрузки файла ничег
   });
   await assert.rejects(installRelease(ASSETS, "fuzion-tracker", "dir", f, writer), /не удалось скачать|404/i);
   assert.deepEqual(writes, []);
+});
+
+test("репозиторий по умолчанию — oodrug/fuzion-tracker и проходит проверку", () => {
+  assert.equal(DEFAULT_REPO, "oodrug/fuzion-tracker");
+  assert.equal(normalizeRepo(DEFAULT_REPO), DEFAULT_REPO);
 });

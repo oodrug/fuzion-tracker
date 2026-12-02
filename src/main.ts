@@ -4,7 +4,7 @@ import { ConditionDef, DEFAULT_CONDITIONS, Edition, PartyDef, resolveRaw, stripY
 import { renderStatblock } from "./render";
 import { FuzionTrackerView, VIEW_TYPE } from "./panel";
 import { EncounterState, findEncounterSource, PanelMode, renderEncounterNote, TrackerHost } from "./tracker";
-import { checkForUpdate, Fetcher, installRelease, ReleaseAssets, UpdateCheck } from "./updates";
+import { checkForUpdate, DEFAULT_REPO, Fetcher, installRelease, ReleaseAssets, UpdateCheck } from "./updates";
 
 interface FuzionSettings {
   defaultEdition: Edition;
@@ -30,7 +30,7 @@ const DEFAULT_DATA: PluginData = {
     defaultEdition: "generic",
     takeOverStatblock: false,
     bestiaryFolder: "",
-    githubRepo: "",
+    githubRepo: DEFAULT_REPO,
     parties: [],
     conditions: JSON.parse(JSON.stringify(DEFAULT_CONDITIONS)) as ConditionDef[],
   },
@@ -348,7 +348,7 @@ class FuzionSettingTab extends PluginSettingTab {
       .setDesc("Адрес в виде owner/repo или ссылка github.com/owner/repo. Репозиторий должен быть публичным, иначе файлы релиза не скачаются.")
       .addText((t) =>
         t
-          .setPlaceholder("alice/fuzion-tracker")
+          .setPlaceholder("oodrug/fuzion-tracker")
           .setValue(this.plugin.data.settings.githubRepo)
           .onChange(async (v) => {
             this.plugin.data.settings.githubRepo = v.trim();
