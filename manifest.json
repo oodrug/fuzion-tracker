@@ -1,7 +1,7 @@
 {
   "id": "fuzion-tracker",
   "name": "FUZION Statblocks & Initiative",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "minAppVersion": "1.4.0",
   "description": "Статблоки и трекер инициативы для НРИ по системе FUZION.",
   "author": "You",
