@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  normalizeRepo, parseVersion, isNewer, pickAssets, checkForUpdate, installRelease, DEFAULT_REPO,
-  Fetcher, Writer, ReleaseAssets,
+  normalizeRepo, parseVersion, isNewer, checkForUpdate, installRelease, DEFAULT_REPO,
+  releasesFeedUrl, assetUrls, latestTagFromFeed, Fetcher, Writer, ReleaseAssets,
 } from "../src/updates";
 
 test("normalizeRepo принимает owner/repo, ссылки и .git", () => {
@@ -27,22 +27,6 @@ test("parseVersion и isNewer сравнивают версии по числа�
   assert.equal(isNewer("abc", "0.1.0"), false);
 });
 
-test("pickAssets берёт main.js и manifest.json, styles.css необязателен", () => {
-  const a = pickAssets([
-    { name: "main.js", browser_download_url: "https://x/main.js" },
-    { name: "manifest.json", browser_download_url: "https://x/manifest.json" },
-    { name: "styles.css", browser_download_url: "https://x/styles.css" },
-    { name: "other.zip", browser_download_url: "https://x/other.zip" },
-  ]);
-  assert.deepEqual(a, { mainJs: "https://x/main.js", manifestJson: "https://x/manifest.json", stylesCss: "https://x/styles.css" });
-  assert.deepEqual(
-    pickAssets([{ name: "main.js", browser_download_url: "m" }, { name: "manifest.json", browser_download_url: "f" }]),
-    { mainJs: "m", manifestJson: "f" },
-  );
-  assert.equal(pickAssets([{ name: "main.js", browser_download_url: "m" }]), null);
-  assert.equal(pickAssets(undefined), null);
-});
-
 function fakeFetch(map: Record<string, { status: number; text: string }>): Fetcher {
   return async (url: string) => {
     const r = map[url];
@@ -51,19 +35,31 @@ function fakeFetch(map: Record<string, { status: number; text: string }>): Fetch
   };
 }
 
-const RELEASE_URL = "https://api.github.com/repos/alice/fuzion-tracker/releases/latest";
-const releaseJson = (tag: string, withAssets = true) =>
-  JSON.stringify({
-    tag_name: tag,
-    html_url: `https://github.com/alice/fuzion-tracker/releases/tag/${tag}`,
-    assets: withAssets
-      ? [
-          { name: "main.js", browser_download_url: "https://dl/main.js" },
-          { name: "manifest.json", browser_download_url: "https://dl/manifest.json" },
-          { name: "styles.css", browser_download_url: "https://dl/styles.css" },
-        ]
-      : [],
+const FEED_URL = "https://github.com/alice/fuzion-tracker/releases.atom";
+const entry = (tag: string) => `
+  <entry>
+    <id>tag:github.com,2008:Repository/1/${tag}</id>
+    <link rel="alternate" type="text/html" href="https://github.com/alice/fuzion-tracker/releases/tag/${tag}"/>
+    <title>${tag}</title>
+  </entry>`;
+const feedXml = (...tags: string[]) =>
+  `<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"><title>Release notes</title>${tags.map(entry).join("")}</feed>`;
+
+test("releasesFeedUrl и assetUrls строят адреса без API", () => {
+  assert.equal(releasesFeedUrl("alice/fuzion-tracker"), FEED_URL);
+  assert.deepEqual(assetUrls("alice/fuzion-tracker", "v0.2.0"), {
+    mainJs: "https://github.com/alice/fuzion-tracker/releases/download/v0.2.0/main.js",
+    manifestJson: "https://github.com/alice/fuzion-tracker/releases/download/v0.2.0/manifest.json",
+    stylesCss: "https://github.com/alice/fuzion-tracker/releases/download/v0.2.0/styles.css",
   });
+});
+
+test("latestTagFromFeed берёт первую запись (самый новый релиз)", () => {
+  assert.equal(latestTagFromFeed(feedXml("v0.2.1", "v0.2.0", "v0.1.0")), "v0.2.1");
+  assert.equal(latestTagFromFeed(feedXml()), null);
+  assert.equal(latestTagFromFeed("<html>не лента</html>"), null);
+  assert.equal(latestTagFromFeed(feedXml("v0.3.0%2Bbeta")), "v0.3.0+beta");
+});
 
 test("checkForUpdate: без репозитория, с неверным адресом", async () => {
   const f = fakeFetch({});
@@ -72,30 +68,29 @@ test("checkForUpdate: без репозитория, с неверным адр�
 });
 
 test("checkForUpdate: новой версии нет — current", async () => {
-  const f = fakeFetch({ [RELEASE_URL]: { status: 200, text: releaseJson("v0.1.0") } });
-  const r = await checkForUpdate("alice/fuzion-tracker", "0.1.0", f);
-  assert.deepEqual(r, { kind: "current", version: "0.1.0", latest: "v0.1.0" });
+  const f = fakeFetch({ [FEED_URL]: { status: 200, text: feedXml("v0.1.0") } });
+  assert.deepEqual(await checkForUpdate("alice/fuzion-tracker", "0.1.0", f), { kind: "current", version: "0.1.0", latest: "v0.1.0" });
 });
 
-test("checkForUpdate: есть новее — available с файлами релиза", async () => {
-  const f = fakeFetch({ [RELEASE_URL]: { status: 200, text: releaseJson("v0.2.0") } });
+test("checkForUpdate: есть новее — available с адресами файлов", async () => {
+  const f = fakeFetch({ [FEED_URL]: { status: 200, text: feedXml("v0.2.0", "v0.1.0") } });
   const r = await checkForUpdate("https://github.com/alice/fuzion-tracker", "0.1.0", f);
   assert.equal(r.kind, "available");
   if (r.kind === "available") {
     assert.equal(r.latest, "v0.2.0");
-    assert.equal(r.assets.mainJs, "https://dl/main.js");
+    assert.equal(r.assets.mainJs, "https://github.com/alice/fuzion-tracker/releases/download/v0.2.0/main.js");
     assert.equal(r.url, "https://github.com/alice/fuzion-tracker/releases/tag/v0.2.0");
   }
 });
 
-test("checkForUpdate: ошибки сети, 404, лимит, битый JSON, нет файлов", async () => {
+test("checkForUpdate: ошибки — нет репозитория, нет релизов, лимит, сеть, мусорный тег", async () => {
   const cases: Array<[Record<string, { status: number; text: string }>, RegExp]> = [
-    [{ [RELEASE_URL]: { status: 404, text: "" } }, /нет релизов/],
-    [{ [RELEASE_URL]: { status: 403, text: "" } }, /ограничил/],
-    [{ [RELEASE_URL]: { status: 500, text: "" } }, /кодом 500/],
-    [{ [RELEASE_URL]: { status: 200, text: "{не json" } }, /не удалось разобрать/i],
-    [{ [RELEASE_URL]: { status: 200, text: releaseJson("nightly") } }, /не похож на версию/],
-    [{ [RELEASE_URL]: { status: 200, text: releaseJson("v0.3.0", false) } }, /нет main\.js или manifest\.json/],
+    [{ [FEED_URL]: { status: 404, text: "" } }, /не найден/],
+    [{ [FEED_URL]: { status: 429, text: "" } }, /ограничил/],
+    [{ [FEED_URL]: { status: 403, text: "" } }, /ограничил/],
+    [{ [FEED_URL]: { status: 500, text: "" } }, /кодом 500/],
+    [{ [FEED_URL]: { status: 200, text: feedXml() } }, /нет релизов/],
+    [{ [FEED_URL]: { status: 200, text: feedXml("nightly") } }, /не похож на версию/],
   ];
   for (const [map, re] of cases) {
     const r = await checkForUpdate("alice/fuzion-tracker", "0.1.0", fakeFetch(map));

@@ -59,25 +59,31 @@ export function isNewer(remote: string, local: string): boolean {
   return false;
 }
 
-interface GitHubAsset {
-  name: string;
-  browser_download_url: string;
+/** Лента релизов GitHub. Открывается без API, поэтому не упирается в лимит запросов API. */
+export function releasesFeedUrl(repo: string): string {
+  return `https://github.com/${repo}/releases.atom`;
 }
 
-interface GitHubRelease {
-  tag_name: string;
-  html_url?: string;
-  assets?: GitHubAsset[];
+/** Адреса файлов релиза по стандартному шаблону GitHub: /releases/download/<tag>/<файл>. */
+export function assetUrls(repo: string, tag: string): ReleaseAssets {
+  const base = `https://github.com/${repo}/releases/download/${encodeURIComponent(tag)}`;
+  return { mainJs: `${base}/main.js`, manifestJson: `${base}/manifest.json`, stylesCss: `${base}/styles.css` };
 }
 
-/** Находит нужные файлы среди вложений релиза. Null, если нет main.js или manifest.json. */
-export function pickAssets(assets: GitHubAsset[] | undefined): ReleaseAssets | null {
-  const byName = new Map((assets ?? []).map((a) => [a.name, a.browser_download_url]));
-  const mainJs = byName.get("main.js");
-  const manifestJson = byName.get("manifest.json");
-  if (!mainJs || !manifestJson) return null;
-  const stylesCss = byName.get("styles.css");
-  return stylesCss ? { mainJs, manifestJson, stylesCss } : { mainJs, manifestJson };
+/**
+ * Тег самого нового релиза из ленты Atom (первая запись).
+ * Null, если записей нет или ссылка на тег не найдена.
+ */
+export function latestTagFromFeed(xml: string): string | null {
+  const entry = /<entry>([\s\S]*?)<\/entry>/.exec(xml);
+  if (!entry) return null;
+  const href = /<link[^>]*href="[^"]*\/releases\/tag\/([^"]+)"/.exec(entry[1]);
+  if (!href) return null;
+  try {
+    return decodeURIComponent(href[1]).trim();
+  } catch {
+    return null;
+  }
 }
 
 /** Проверяет последний релиз репозитория и сравнивает его с локальной версией. */
@@ -92,33 +98,26 @@ export async function checkForUpdate(
 
   let res: { status: number; text: string };
   try {
-    res = await fetcher(`https://api.github.com/repos/${repo}/releases/latest`);
+    res = await fetcher(releasesFeedUrl(repo));
   } catch (e) {
     return { kind: "error", message: `Нет связи с GitHub: ${(e as Error).message}` };
   }
-  if (res.status === 404) return { kind: "error", message: "В репозитории ещё нет релизов (или он приватный)." };
-  if (res.status === 403) return { kind: "error", message: "GitHub ограничил запросы. Попробуйте позже." };
+  if (res.status === 404) return { kind: "error", message: "Репозиторий не найден. Проверьте адрес; он должен быть публичным." };
+  if (res.status === 429 || res.status === 403) return { kind: "error", message: "GitHub временно ограничил запросы. Попробуйте позже." };
   if (res.status !== 200) return { kind: "error", message: `GitHub ответил кодом ${res.status}.` };
 
-  let release: GitHubRelease;
-  try {
-    release = JSON.parse(res.text) as GitHubRelease;
-  } catch {
-    return { kind: "error", message: "Не удалось разобрать ответ GitHub." };
-  }
-  const latest = (release.tag_name ?? "").trim();
+  const latest = latestTagFromFeed(res.text);
+  if (!latest) return { kind: "error", message: "В репозитории ещё нет релизов." };
   if (!parseVersion(latest)) return { kind: "error", message: `Тег релиза «${latest}» не похож на версию.` };
 
   if (!isNewer(latest, localVersion)) return { kind: "current", version: localVersion, latest };
 
-  const assets = pickAssets(release.assets);
-  if (!assets) return { kind: "error", message: "В релизе нет main.js или manifest.json." };
   return {
     kind: "available",
     version: localVersion,
     latest,
-    url: release.html_url ?? `https://github.com/${repo}/releases/tag/${latest}`,
-    assets,
+    url: `https://github.com/${repo}/releases/tag/${encodeURIComponent(latest)}`,
+    assets: assetUrls(repo, latest),
   };
 }
 

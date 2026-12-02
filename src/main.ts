@@ -215,7 +215,7 @@ export default class FuzionPlugin extends Plugin {
 
   /** Загрузка по сети для модуля updates: без выбрасывания исключений на кодах ошибок. */
   readonly fetchUrl: Fetcher = async (url) => {
-    const r = await requestUrl({ url, throw: false, headers: { Accept: "application/vnd.github+json" } });
+    const r = await requestUrl({ url, throw: false });
     return { status: r.status, text: r.text };
   };
 
