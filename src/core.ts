@@ -439,14 +439,21 @@ export function resolveAttack(
   };
 }
 
-/** Инициатива: боевая характеристика + модификатор + 3d6. */
 /** Ловкость для инициативы и защит: DEX в Generic, COMBAT в Instant (аналога DEX нет). */
 export function dexOf(sb: Statblock): number {
   return (sb.edition === "instant" ? sb.stats.COMBAT : sb.stats.DEX) ?? 0;
 }
 
-/** Инициатива FUZION: 1d10 + DEX. */
-export function rollInitiative(sb: Statblock, rng: Rng): number {
+/** Способ броска инициативы: 1d10 + DEX (по умолчанию) или 3d6 + боевая характеристика + модификатор. */
+export type InitiativeRoll = "1d10" | "3d6";
+
+/**
+ * Инициатива.
+ * 1d10: 1d10 + DEX (модификатор юнита не добавляется).
+ * 3d6: боевая характеристика (REF, в Instant — COMBAT) + модификатор юнита + 3d6.
+ */
+export function rollInitiative(sb: Statblock, rng: Rng, mode: InitiativeRoll = "1d10"): number {
+  if (mode === "3d6") return derive(sb).combat + sb.modifier + roll3d6(rng).total;
   const d10 = Math.floor(rng() * 10) + 1;
   return d10 + dexOf(sb);
 }

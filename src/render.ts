@@ -1,4 +1,12 @@
-import { Statblock, derive, characteristicsFor, MOVE_KEY, skillLevel, dexOf } from "./core";
+import {
+  Statblock,
+  derive,
+  characteristicsFor,
+  MOVE_KEY,
+  skillLevel,
+  dexOf,
+  InitiativeRoll,
+} from "./core";
 
 /**
  * Карточка юнита в стиле Fantasy Statblocks (читаемый вид):
@@ -6,7 +14,7 @@ import { Statblock, derive, characteristicsFor, MOVE_KEY, skillLevel, dexOf } fr
  * Характеристики FUZION выводятся ниже «Действий», чтобы верх карточки
  * совпадал с привычным статблоком. Только DOM.
  */
-export function renderStatblock(el: HTMLElement, sb: Statblock): void {
+export function renderStatblock(el: HTMLElement, sb: Statblock, initiative: InitiativeRoll = "1d10"): void {
   const d = derive(sb);
   el.addClass("fz-card");
   if (sb.pc) el.addClass("fz-card-pc");
@@ -30,7 +38,8 @@ export function renderStatblock(el: HTMLElement, sb: Statblock): void {
     row(el, "Языки", sb.languages);
     rule(el);
   }
-  row(el, "Боевые", `${d.combat}`, "Инициатива", `1d10 ${formatMod(dexOf(sb))}`);
+  const initText = initiative === "3d6" ? `3d6 ${formatMod(d.combat + sb.modifier)}` : `1d10 ${formatMod(dexOf(sb))}`;
+  row(el, "Боевые", `${d.combat}`, "Инициатива", initText);
   rule(el);
 
   // Действия: текстовые как есть, структурированные атаки — с расчётом

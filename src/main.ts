@@ -1,6 +1,6 @@
 import { App, Editor, Notice, Plugin, PluginSettingTab, Setting, TFile, parseYaml, requestUrl } from "obsidian";
 import { Bestiary, BestiaryFile, BestiaryIndex } from "./bestiary";
-import { ConditionDef, DEFAULT_CONDITIONS, Edition, PartyDef, resolveRaw, stripYamlTags } from "./core";
+import { ConditionDef, DEFAULT_CONDITIONS, Edition, PartyDef, resolveRaw, stripYamlTags, InitiativeRoll } from "./core";
 import { renderStatblock } from "./render";
 import { FuzionTrackerView, VIEW_TYPE } from "./panel";
 import { EncounterState, findEncounterSource, PanelMode, renderEncounterNote, TrackerHost } from "./tracker";
@@ -12,6 +12,8 @@ interface FuzionSettings {
   takeOverStatblock: boolean;
   /** Папка с юнитами для блоков fuzion-encounter. Пусто — всё хранилище. */
   bestiaryFolder: string;
+  /** Бросок инициативы: 1d10 + DEX или 3d6 + боевая характеристика + модификатор. */
+  initiativeRoll: InitiativeRoll;
   /** Репозиторий GitHub для обновлений, в виде owner/repo. Пусто — проверка выключена. */
   githubRepo: string;
   /** Партии игроков: название и имена персонажей. */
@@ -30,6 +32,7 @@ const DEFAULT_DATA: PluginData = {
     defaultEdition: "generic",
     takeOverStatblock: false,
     bestiaryFolder: "",
+    initiativeRoll: "1d10",
     githubRepo: DEFAULT_REPO,
     parties: [],
     conditions: JSON.parse(JSON.stringify(DEFAULT_CONDITIONS)) as ConditionDef[],
@@ -100,7 +103,7 @@ export default class FuzionPlugin extends Plugin {
         const raw = (parseYaml(stripYamlTags(source)) ?? {}) as Record<string, unknown>;
         const bestiary = await this.scanBestiary(this.data.settings.bestiaryFolder);
         const { sb } = resolveRaw(raw, bestiary, this.data.settings.defaultEdition);
-        renderStatblock(el, sb);
+        renderStatblock(el, sb, this.data.settings.initiativeRoll);
       } catch (e) {
         el.createDiv({ cls: "fz-error", text: `Ошибка статблока: ${(e as Error).message}` });
       }
@@ -165,6 +168,7 @@ export default class FuzionPlugin extends Plugin {
         list = listOf(bestiary);
       },
       getParties: () => this.data.settings.parties,
+      getInitiativeRoll: () => this.data.settings.initiativeRoll,
       getConditions: () => this.data.settings.conditions,
       openPanel: (sourcePath, name, mode) => void this.openPanel(sourcePath, name, mode),
       getDefaultEdition: () => this.data.settings.defaultEdition,
@@ -319,6 +323,20 @@ class FuzionSettingTab extends PluginSettingTab {
           .setValue(this.plugin.data.settings.bestiaryFolder)
           .onChange(async (v) => {
             this.plugin.data.settings.bestiaryFolder = v.trim();
+            await this.plugin.saveAllData();
+          }),
+      );
+
+    new Setting(containerEl)
+      .setName("Бросок инициативы")
+      .setDesc("1d10 + DEX — по умолчанию. 3d6 — боевая характеристика (REF, в Instant — COMBAT) + модификатор инициативы юнита + 3d6.")
+      .addDropdown((dd) =>
+        dd
+          .addOption("1d10", "1d10 + DEX")
+          .addOption("3d6", "3d6 + боевая + модификатор")
+          .setValue(this.plugin.data.settings.initiativeRoll)
+          .onChange(async (v) => {
+            this.plugin.data.settings.initiativeRoll = v as InitiativeRoll;
             await this.plugin.saveAllData();
           }),
       );

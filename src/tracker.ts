@@ -17,6 +17,7 @@ import {
   rollInitiative,
   skillCheck,
   stripYamlTags,
+  InitiativeRoll,
 } from "./core";
 import { renderStatblock } from "./render";
 import { AddParticipantModal } from "./addModal";
@@ -57,6 +58,8 @@ export interface TrackerHost {
   getDefaultEdition(): Edition;
   getParties(): PartyDef[];
   getConditions(): ConditionDef[];
+  /** Способ броска инициативы из настроек. Необязательно: по умолчанию 1d10 + DEX. */
+  getInitiativeRoll?(): InitiativeRoll;
   /** Открывает трекер в правой панели. */
   openPanel?(sourcePath: string, name: string, mode: PanelMode): void;
   getState(key: string): EncounterState | undefined;
@@ -231,6 +234,8 @@ export interface ActionOptions {
   tables: TableEntry[];
   resolve: (raw: Record<string, unknown>) => Statblock;
   rng: Rng;
+  /** Способ броска инициативы; по умолчанию 1d10 + DEX. */
+  initiative?: InitiativeRoll;
 }
 
 /** Добавляет запись в состояние и бросает инициативу каждому экземпляру. */
@@ -240,7 +245,7 @@ function rollInto(st: EncounterState, raw: Record<string, unknown>, count: numbe
   const sb = opts.resolve(raw);
   for (let k = 1; k <= count; k++) {
     const cid = `${id}.${k}`;
-    st.entries[cid] = { init: rollInitiative(sb, opts.rng), hits: 0, stun: 0, states: [] };
+    st.entries[cid] = { init: rollInitiative(sb, opts.rng, opts.initiative), hits: 0, stun: 0, states: [] };
     st.order.push(cid);
   }
 }
@@ -293,7 +298,7 @@ export function addFromTable(state: EncounterState, list: Combatant[], opts: Act
   for (const t of opts.tables) {
     const same = present.get(nameOf(t.raw).toLowerCase()) ?? [];
     if (same.length) {
-      for (const c of same) state.entries[c.id].init = rollInitiative(c.sb, opts.rng);
+      for (const c of same) state.entries[c.id].init = rollInitiative(c.sb, opts.rng, opts.initiative);
     } else {
       rollInto(state, t.raw, t.count, opts);
     }
@@ -303,8 +308,8 @@ export function addFromTable(state: EncounterState, list: Combatant[], opts: Act
 }
 
 /** Переброс инициативы всем участникам трекера. */
-export function rerollAll(state: EncounterState, list: Combatant[], rng: Rng): void {
-  for (const c of list) state.entries[c.id].init = rollInitiative(c.sb, rng);
+export function rerollAll(state: EncounterState, list: Combatant[], rng: Rng, mode: InitiativeRoll = "1d10"): void {
+  for (const c of list) state.entries[c.id].init = rollInitiative(c.sb, rng, mode);
   state.round = 1;
   state.turn = 0;
   sortByInit(state);
@@ -363,20 +368,23 @@ export function renderTracker(
   const hasInit = list.length > 0 && list.every((c) => state.entries[c.id].init !== null);
   head.createDiv({ cls: "fz-enc-round", text: hasInit ? `Раунд ${state.round}` : "Инициатива не брошена" });
 
+  // Способ броска инициативы из настроек
+  const mode: InitiativeRoll = host.getInitiativeRoll?.() ?? "1d10";
+
   // Выбор партии: сброс и добавление
   const pickParty = (withTable: boolean) => {
     new PartyPickModal(host.app, {
       parties,
       noneLabel: withTable ? "Без партии (только таблица)" : "Без партии (очистить трекер)",
       onPick: (party) => {
-        Object.assign(state, startEncounter(state, { tables, resolve, rng, party, withTable }));
+        Object.assign(state, startEncounter(state, { tables, resolve, rng, party, withTable, initiative: mode }));
         save();
       },
     }).open();
   };
 
   const addNoteEntries = () => {
-    addFromTable(state, list, { tables, resolve, rng });
+    addFromTable(state, list, { tables, resolve, rng, initiative: mode });
     save();
   };
 
@@ -392,7 +400,7 @@ export function renderTracker(
         const msgs: string[] = [];
         for (let k = 1; k <= count; k++) {
           const cid = `${id}.${k}`;
-          const init = fighting ? rollInitiative(sb, rng) : null;
+          const init = fighting ? rollInitiative(sb, rng, mode) : null;
           state.entries[cid] = { init, hits: 0, stun: 0, states: [] };
           state.order.push(cid);
           msgs.push(init === null ? `Добавлен: ${sb.name}` : `Добавлен: ${sb.name}, инициатива ${init}`);
@@ -407,7 +415,7 @@ export function renderTracker(
   const bar = el.createDiv({ cls: "fz-enc-bar" });
   btn(bar, "👥 Партия", "fz-btn-primary", () => pickParty(false)).title = "Сбросить трекер и добавить партию";
   btn(bar, "🎲 Переброс", "", () => {
-    rerollAll(state, list, rng);
+    rerollAll(state, list, rng, mode);
     save();
   }).title = "Бросить инициативу всем участникам";
   btn(bar, "➕ Участник", "", openAdd);
@@ -681,7 +689,7 @@ export function renderTracker(
       selectedCard.delete(key);
       renderTracker(host, el, source, sourcePath);
     }).title = "Закрыть карточку";
-    renderStatblock(slot.createDiv(), picked.sb);
+    renderStatblock(slot.createDiv(), picked.sb, mode);
   }
 }
 

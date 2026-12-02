@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { blankState, buildCombatants, normalizeState, syncState, EncounterState, TrackerHost } from "../src/tracker";
+import { derive } from "../src/core";
 
 const bestiary = new Map<string, Record<string, unknown>>([
   ["гоблин", { name: "Гоблин", stats: { BOD: 3, REF: 5, MOVE: 6 }, skills: { Fighting: 4 }, attacks: [{ name: "Меч", damage: "3d6 lethal" }] }],
@@ -170,4 +171,20 @@ test("переброс всем: инициатива = 1d10 + DEX", () => {
   assert.ok(list.every((c) => st.entries[c.id].init === 1 + (c.sb.stats.DEX ?? 0)));
   rerollAll(st, list, () => 0.99);
   assert.ok(list.every((c) => st.entries[c.id].init === 10 + (c.sb.stats.DEX ?? 0)));
+});
+
+test("переброс в режиме 3d6 берёт боевую характеристику, модификатор и 3d6", () => {
+  const st = startEncounter(blankState(), {
+    tables: [],
+    resolve: resolveStub,
+    rng: () => 0.5,
+    party: { name: "Отряд", members: ["Лана", "Тор"] },
+    withTable: false,
+    initiative: "3d6",
+  });
+  const list = buildCombatants(emptyEnc, st, emptyHost);
+  rerollAll(st, list, () => 0.5, "3d6");
+  // каждый d6 = 4 → 12 без натуральных 18/3
+  assert.ok(list.length > 0);
+  assert.ok(list.every((c) => st.entries[c.id].init === derive(c.sb).combat + c.sb.modifier + 12));
 });

@@ -271,3 +271,17 @@ test("pEV и pMD учитывают навыки со скобками: Укло
   assert.equal(d.pEV, 3 + 3 + 5);
   assert.equal(d.pMD, 3 + 3 + 5);
 });
+
+test("инициатива 3d6: боевая характеристика + модификатор юнита + 3d6", () => {
+  const sb = normalizeStatblock({
+    name: "Тест",
+    stats: { INT: 3, WILL: 3, PRE: 3, REF: 5, DEX: 4, TECH: 3, STR: 3, CON: 3, BOD: 3, MOVE: 5 },
+    modifier: 3,
+  });
+  // каждый d6 = 4 → 12, без натуральных 18 и 3: REF 5 + модификатор 3 + 12
+  assert.equal(rollInitiative(sb, () => 0.5, "3d6"), 5 + 3 + 12);
+  // все единицы → 3 − 2d6 (1+1) = 1: REF 5 + модификатор 3 + 1
+  assert.equal(rollInitiative(sb, () => 0, "3d6"), 5 + 3 + 1);
+  // режим по умолчанию остаётся 1d10 + DEX
+  assert.equal(rollInitiative(sb, () => 0, "1d10"), 1 + 4);
+});
