@@ -1,6 +1,6 @@
 {
   "name": "obsidian-fuzion-tracker",
-  "version": "0.2.1",
+  "version": "0.2.3",
   "description": "FUZION RPG statblocks and initiative tracker for Obsidian (combines Initiative Tracker + Fantasy Statblocks ideas).",
   "main": "main.js",
   "scripts": {
