@@ -1,6 +1,6 @@
 import { App, Editor, Notice, Plugin, PluginSettingTab, Setting, TFile, parseYaml, requestUrl } from "obsidian";
 import { Bestiary, BestiaryFile, BestiaryIndex } from "./bestiary";
-import { ConditionDef, DEFAULT_CONDITIONS, Edition, PartyDef, resolveRaw, stripYamlTags, InitiativeRoll } from "./core";
+import { ConditionDef, DEFAULT_CONDITIONS, Edition, PartyDef, resolveRaw, stripYamlTags, InitiativeRoll, InitiativeGrouping } from "./core";
 import { renderStatblock } from "./render";
 import { FuzionTrackerView, VIEW_TYPE } from "./panel";
 import { EncounterState, findEncounterSource, PanelMode, renderEncounterNote, TrackerHost } from "./tracker";
@@ -14,6 +14,8 @@ interface FuzionSettings {
   bestiaryFolder: string;
   /** Бросок инициативы: 1d10 + DEX или 3d6 + боевая характеристика + модификатор. */
   initiativeRoll: InitiativeRoll;
+  /** each — каждому участнику отдельно; group — один бросок на участников с одинаковым именем. */
+  initiativeGrouping: InitiativeGrouping;
   /** Репозиторий GitHub для обновлений, в виде owner/repo. Пусто — проверка выключена. */
   githubRepo: string;
   /** Партии игроков: название и имена персонажей. */
@@ -33,6 +35,7 @@ const DEFAULT_DATA: PluginData = {
     takeOverStatblock: false,
     bestiaryFolder: "",
     initiativeRoll: "1d10",
+    initiativeGrouping: "each",
     githubRepo: DEFAULT_REPO,
     parties: [],
     conditions: JSON.parse(JSON.stringify(DEFAULT_CONDITIONS)) as ConditionDef[],
@@ -169,6 +172,7 @@ export default class FuzionPlugin extends Plugin {
       },
       getParties: () => this.data.settings.parties,
       getInitiativeRoll: () => this.data.settings.initiativeRoll,
+      getInitiativeGrouping: () => this.data.settings.initiativeGrouping,
       getConditions: () => this.data.settings.conditions,
       openPanel: (sourcePath, name, mode) => void this.openPanel(sourcePath, name, mode),
       getDefaultEdition: () => this.data.settings.defaultEdition,
@@ -337,6 +341,20 @@ class FuzionSettingTab extends PluginSettingTab {
           .setValue(this.plugin.data.settings.initiativeRoll)
           .onChange(async (v) => {
             this.plugin.data.settings.initiativeRoll = v as InitiativeRoll;
+            await this.plugin.saveAllData();
+          }),
+      );
+
+    new Setting(containerEl)
+      .setName("Группировка броска инициативы")
+      .setDesc("Каждому — каждый участник бросает сам. Одинаковым — участники с одинаковым именем (например, гоблины) получают один бросок на всех.")
+      .addDropdown((dd) =>
+        dd
+          .addOption("each", "Каждому персонажу отдельно")
+          .addOption("group", "Один бросок на одинаковых")
+          .setValue(this.plugin.data.settings.initiativeGrouping)
+          .onChange(async (v) => {
+            this.plugin.data.settings.initiativeGrouping = v as InitiativeGrouping;
             await this.plugin.saveAllData();
           }),
       );

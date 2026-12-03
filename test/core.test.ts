@@ -4,7 +4,7 @@ import {
   normalizeStatblock, derive, parseDamage, roll3d6, resolveAttack, resolveRaw,
   mergeRaw, healthStatus, seededRng, Rng, skillCheck,
   stripYamlTags, rollInitiative, actionToAttack, skillLevel,
-  derivedWithConditions, DEFAULT_CONDITIONS, dexPenalty,
+  derivedWithConditions, DEFAULT_CONDITIONS, dexPenalty, rollInitiativeFor,
 } from "../src/core";
 
 const goblinRaw = {
@@ -284,4 +284,38 @@ test("инициатива 3d6: боевая характеристика + мо
   assert.equal(rollInitiative(sb, () => 0, "3d6"), 5 + 3 + 1);
   // режим по умолчанию остаётся 1d10 + DEX
   assert.equal(rollInitiative(sb, () => 0, "1d10"), 1 + 4);
+});
+
+const sbNamed = (name: string, dex: number) =>
+  normalizeStatblock({ name, stats: { REF: 5, DEX: dex, MOVE: 5 } });
+
+test("группировка «each»: каждый участник бросает отдельно", () => {
+  const seq = [0.0, 0.5, 0.9];
+  let i = 0;
+  const rng = () => seq[i++ % seq.length];
+  const items = [
+    { id: "g1", sb: sbNamed("Гоблин", 4) },
+    { id: "g2", sb: sbNamed("Гоблин", 4) },
+    { id: "w1", sb: sbNamed("Волк", 4) },
+  ];
+  const r = rollInitiativeFor(items, rng, "1d10", "each");
+  assert.equal(i, 3);
+  assert.notEqual(r.get("g1"), r.get("g2"));
+});
+
+test("группировка «group»: одинаковые имена — один бросок, разные имена — свой", () => {
+  let n = 0;
+  const seq = [0.0, 0.5, 0.9];
+  const rng = () => seq[n++ % seq.length];
+  const items = [
+    { id: "g1", sb: sbNamed("Гоблин", 4) },
+    { id: "g2", sb: sbNamed("гоблин", 4) },
+    { id: "g3", sb: sbNamed("Гоблин", 4) },
+    { id: "w1", sb: sbNamed("Волк", 4) },
+  ];
+  const r = rollInitiativeFor(items, rng, "1d10", "group");
+  assert.equal(n, 2, "два броска: гоблины и волк");
+  assert.equal(r.get("g1"), r.get("g2"));
+  assert.equal(r.get("g2"), r.get("g3"));
+  assert.notEqual(r.get("g1"), r.get("w1"));
 });

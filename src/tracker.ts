@@ -14,7 +14,8 @@ import {
   healthStatus,
   resolveAttack,
   resolveRaw,
-  rollInitiative,
+  rollInitiativeFor,
+  InitiativeGrouping,
   skillCheck,
   stripYamlTags,
   InitiativeRoll,
@@ -45,6 +46,8 @@ export interface EncounterState {
   removed: string[];
   /** Брать ли участников из текста блока. После «сброса» с таблицей или партией — нет. */
   fromNote?: boolean;
+  /** Порядок задан вручную (перетаскиванием). Тогда смена инициативы и добавление не пересортировывают список. */
+  manualOrder?: boolean;
 }
 
 export type PanelMode = "start" | "add" | "view";
@@ -60,6 +63,7 @@ export interface TrackerHost {
   getConditions(): ConditionDef[];
   /** Способ броска инициативы из настроек. Необязательно: по умолчанию 1d10 + DEX. */
   getInitiativeRoll?(): InitiativeRoll;
+  getInitiativeGrouping?(): InitiativeGrouping;
   /** Открывает трекер в правой панели. */
   openPanel?(sourcePath: string, name: string, mode: PanelMode): void;
   getState(key: string): EncounterState | undefined;
@@ -236,18 +240,42 @@ export interface ActionOptions {
   rng: Rng;
   /** Способ броска инициативы; по умолчанию 1d10 + DEX. */
   initiative?: InitiativeRoll;
+  /** Каждому отдельно или один бросок на одинаковых; по умолчанию каждому. */
+  grouping?: InitiativeGrouping;
 }
 
-/** Добавляет запись в состояние и бросает инициативу каждому экземпляру. */
-function rollInto(st: EncounterState, raw: Record<string, unknown>, count: number, opts: ActionOptions): void {
+interface RollItem {
+  id: string;
+  sb: Statblock;
+}
+
+/** Бросает инициативу участникам и записывает её в состояние. */
+function applyRolls(
+  st: EncounterState,
+  items: RollItem[],
+  rng: Rng,
+  mode: InitiativeRoll,
+  grouping: InitiativeGrouping,
+): void {
+  const rolls = rollInitiativeFor(items, rng, mode, grouping);
+  for (const it of items) {
+    const e = st.entries[it.id];
+    if (e) e.init = rolls.get(it.id) ?? null;
+  }
+}
+
+/** Добавляет в состояние запись с count экземплярами, инициатива пока пустая. Броска нет. */
+function addEntries(st: EncounterState, raw: Record<string, unknown>, count: number, sb: Statblock): RollItem[] {
   const id = newId();
   st.added.push({ id, raw, count });
-  const sb = opts.resolve(raw);
+  const items: RollItem[] = [];
   for (let k = 1; k <= count; k++) {
     const cid = `${id}.${k}`;
-    st.entries[cid] = { init: rollInitiative(sb, opts.rng, opts.initiative), hits: 0, stun: 0, states: [] };
+    st.entries[cid] = { init: null, hits: 0, stun: 0, states: [] };
     st.order.push(cid);
+    items.push({ id: cid, sb });
   }
+  return items;
 }
 
 /**
@@ -262,9 +290,10 @@ export function startEncounter(
   st.fromNote = false;
   st.log = prev.log;
   const seen = new Set<string>();
+  const items: RollItem[] = [];
   if (opts.withTable) {
     for (const t of opts.tables) {
-      rollInto(st, t.raw, t.count, opts);
+      items.push(...addEntries(st, t.raw, t.count, opts.resolve(t.raw)));
       seen.add(nameOf(t.raw).toLowerCase());
     }
   }
@@ -274,9 +303,10 @@ export function startEncounter(
       const key = name.toLowerCase();
       if (!name || seen.has(key)) continue;
       seen.add(key);
-      rollInto(st, { name }, 1, opts);
+      items.push(...addEntries(st, { name }, 1, opts.resolve({ name })));
     }
   }
+  applyRolls(st, items, opts.rng, opts.initiative ?? "1d10", opts.grouping ?? "each");
   sortByInit(st);
   const what = [opts.withTable ? "таблица" : null, opts.party ? `партия «${opts.party.name}»` : null]
     .filter(Boolean)
@@ -295,25 +325,97 @@ export function addFromTable(state: EncounterState, list: Combatant[], opts: Act
     const key = nameOf(c.raw).toLowerCase() || c.label.toLowerCase();
     present.set(key, [...(present.get(key) ?? []), c]);
   }
+  const items: RollItem[] = [];
+  const newIds: string[] = [];
   for (const t of opts.tables) {
     const same = present.get(nameOf(t.raw).toLowerCase()) ?? [];
     if (same.length) {
-      for (const c of same) state.entries[c.id].init = rollInitiative(c.sb, opts.rng, opts.initiative);
+      items.push(...same.map((c) => ({ id: c.id, sb: c.sb })));
     } else {
-      rollInto(state, t.raw, t.count, opts);
+      const added = addEntries(state, t.raw, t.count, opts.resolve(t.raw));
+      items.push(...added);
+      newIds.push(...added.map((it) => it.id));
     }
   }
-  sortByInit(state);
+  applyRolls(state, items, opts.rng, opts.initiative ?? "1d10", opts.grouping ?? "each");
+  placeNewcomers(state, newIds);
   pushLog(state, "Добавлены участники из таблицы");
 }
 
 /** Переброс инициативы всем участникам трекера. */
-export function rerollAll(state: EncounterState, list: Combatant[], rng: Rng, mode: InitiativeRoll = "1d10"): void {
-  for (const c of list) state.entries[c.id].init = rollInitiative(c.sb, rng, mode);
+export function rerollAll(
+  state: EncounterState,
+  list: Combatant[],
+  rng: Rng,
+  mode: InitiativeRoll = "1d10",
+  grouping: InitiativeGrouping = "each",
+): void {
+  applyRolls(state, list.map((c) => ({ id: c.id, sb: c.sb })), rng, mode, grouping);
   state.round = 1;
   state.turn = 0;
+  state.manualOrder = false;
   sortByInit(state);
   pushLog(state, "Переброс инициативы");
+}
+
+/**
+ * Переносит участника перед позицией target (индекс 0..order.length в текущем порядке).
+ * Ход остаётся у того же участника. Возвращает false, если порядок не изменился.
+ */
+export function moveInOrder(state: EncounterState, id: string, target: number): boolean {
+  const from = state.order.indexOf(id);
+  if (from < 0) return false;
+  const insertAt = from < target ? target - 1 : target;
+  const to = Math.max(0, Math.min(insertAt, state.order.length - 1));
+  if (to === from) return false;
+  const activeId = state.order[state.turn];
+  state.order.splice(from, 1);
+  state.order.splice(to, 0, id);
+  state.manualOrder = true;
+  keepTurn(state, activeId);
+  return true;
+}
+
+/** Ход остаётся у участника activeId, даже если его позиция в порядке изменилась. */
+function keepTurn(state: EncounterState, activeId: string | undefined): void {
+  const t = activeId === undefined ? -1 : state.order.indexOf(activeId);
+  if (t >= 0) state.turn = t;
+}
+
+/**
+ * Меняет инициативу участника. Без ручного порядка список пересортировывается по инициативе,
+ * с ручным — участник остаётся на своём месте.
+ */
+export function setInitiative(state: EncounterState, id: string, init: number | null): void {
+  const e = state.entries[id];
+  if (!e) return;
+  e.init = init;
+  if (!state.manualOrder) sortByInit(state);
+}
+
+/**
+ * Расставляет только что добавленных участников. Без ручного порядка — сортировка по инициативе.
+ * С ручным — каждый новичок встаёт сразу за последним участником с инициативой не ниже своей,
+ * а остальные сохраняют свой порядок.
+ */
+export function placeNewcomers(state: EncounterState, ids: string[]): void {
+  if (!state.manualOrder) {
+    sortByInit(state);
+    return;
+  }
+  const activeId = state.order[state.turn];
+  const val = (id: string) => state.entries[id]?.init ?? -Infinity;
+  const fresh = new Set(ids);
+  state.order = state.order.filter((id) => !fresh.has(id));
+  for (const id of ids) {
+    const v = val(id);
+    let at = 0;
+    state.order.forEach((x, i) => {
+      if (val(x) >= v) at = i + 1;
+    });
+    state.order.splice(at, 0, id);
+  }
+  keepTurn(state, activeId);
 }
 
 /* ---------- рендер: полный трекер (панель) ---------- */
@@ -370,6 +472,7 @@ export function renderTracker(
 
   // Способ броска инициативы из настроек
   const mode: InitiativeRoll = host.getInitiativeRoll?.() ?? "1d10";
+  const grouping: InitiativeGrouping = host.getInitiativeGrouping?.() ?? "each";
 
   // Выбор партии: сброс и добавление
   const pickParty = (withTable: boolean) => {
@@ -377,14 +480,14 @@ export function renderTracker(
       parties,
       noneLabel: withTable ? "Без партии (только таблица)" : "Без партии (очистить трекер)",
       onPick: (party) => {
-        Object.assign(state, startEncounter(state, { tables, resolve, rng, party, withTable, initiative: mode }));
+        Object.assign(state, startEncounter(state, { tables, resolve, rng, party, withTable, initiative: mode, grouping }));
         save();
       },
     }).open();
   };
 
   const addNoteEntries = () => {
-    addFromTable(state, list, { tables, resolve, rng, initiative: mode });
+    addFromTable(state, list, { tables, resolve, rng, initiative: mode, grouping });
     save();
   };
 
@@ -393,19 +496,15 @@ export function renderTracker(
       bestiary: host.getBestiaryList(),
       defaultEdition: host.getDefaultEdition(),
       onSubmit: ({ raw, count }) => {
-        const id = newId();
-        state.added.push({ id, raw, count });
         const fighting = list.some((c) => state.entries[c.id]?.init !== null);
         const { sb } = resolveRaw(raw, host.getBestiary(), host.getDefaultEdition());
-        const msgs: string[] = [];
-        for (let k = 1; k <= count; k++) {
-          const cid = `${id}.${k}`;
-          const init = fighting ? rollInitiative(sb, rng, mode) : null;
-          state.entries[cid] = { init, hits: 0, stun: 0, states: [] };
-          state.order.push(cid);
-          msgs.push(init === null ? `Добавлен: ${sb.name}` : `Добавлен: ${sb.name}, инициатива ${init}`);
-        }
-        sortByInit(state);
+        const items = addEntries(state, raw, count, sb);
+        if (fighting) applyRolls(state, items, rng, mode, grouping);
+        placeNewcomers(state, items.map((it) => it.id));
+        const msgs = items.map((it) => {
+          const init = state.entries[it.id]?.init ?? null;
+          return init === null ? `Добавлен: ${sb.name}` : `Добавлен: ${sb.name}, инициатива ${init}`;
+        });
         save(msgs);
       },
     }).open();
@@ -415,7 +514,7 @@ export function renderTracker(
   const bar = el.createDiv({ cls: "fz-enc-bar" });
   btn(bar, "👥 Партия", "fz-btn-primary", () => pickParty(false)).title = "Сбросить трекер и добавить партию";
   btn(bar, "🎲 Переброс", "", () => {
-    rerollAll(state, list, rng, mode);
+    rerollAll(state, list, rng, mode, grouping);
     save();
   }).title = "Бросить инициативу всем участникам";
   btn(bar, "➕ Участник", "", openAdd);
@@ -470,6 +569,13 @@ export function renderTracker(
   }
   const tbody = table.createEl("tbody");
 
+  // Перетаскивание строк: id тянущей строки и позиция, куда её бросят
+  let dragId: string | null = null;
+  let dropAt: number | null = null;
+  const clearDrop = () => {
+    tbody.querySelectorAll(".fz-drop-before, .fz-drop-after").forEach((n) => n.classList.remove("fz-drop-before", "fz-drop-after"));
+  };
+
   state.order.forEach((id, idx) => {
     const c = byId.get(id);
     if (!c) return;
@@ -484,6 +590,51 @@ export function renderTracker(
         .join(" "),
     });
 
+    // Тянуть строку можно за любое место, кроме полей ввода и кнопок
+    tr.draggable = true;
+    tr.title = "Перетащите, чтобы изменить порядок ходов";
+    tr.addEventListener("mousedown", (ev) => {
+      const t = ev.target as HTMLElement | null;
+      tr.draggable = !t?.closest?.("input, button, select, textarea");
+    });
+    tr.addEventListener("dragstart", (ev) => {
+      if (!tr.draggable) {
+        ev.preventDefault();
+        return;
+      }
+      dragId = c.id;
+      if (ev.dataTransfer) {
+        ev.dataTransfer.effectAllowed = "move";
+        ev.dataTransfer.setData("text/plain", c.id);
+      }
+      tr.classList.add("fz-dragging");
+    });
+    tr.addEventListener("dragend", () => {
+      dragId = null;
+      dropAt = null;
+      tr.classList.remove("fz-dragging");
+      clearDrop();
+    });
+    tr.addEventListener("dragover", (ev) => {
+      if (!dragId) return;
+      ev.preventDefault();
+      const r = tr.getBoundingClientRect();
+      const before = ev.clientY < r.top + r.height / 2;
+      dropAt = before ? idx : idx + 1;
+      clearDrop();
+      tr.classList.add(before ? "fz-drop-before" : "fz-drop-after");
+    });
+    tr.addEventListener("drop", (ev) => {
+      if (!dragId || dropAt === null) return;
+      ev.preventDefault();
+      const movedId = dragId;
+      const at = dropAt;
+      dragId = null;
+      dropAt = null;
+      if (moveInOrder(state, movedId, at)) save([`Порядок ходов изменён: ${byId.get(movedId)?.label ?? ""}`]);
+      else clearDrop();
+    });
+
     const tdInit = tr.createEl("td", { cls: "fz-init-cell" });
     const initInput = tdInit.createEl("input", {
       cls: "fz-init-input",
@@ -491,8 +642,7 @@ export function renderTracker(
     });
     initInput.addEventListener("change", () => {
       const v = initInput.value === "" ? null : parseInt(initInput.value, 10);
-      e.init = Number.isFinite(v as number) ? (v as number) : null;
-      sortByInit(state);
+      setInitiative(state, c.id, Number.isFinite(v as number) ? (v as number) : null);
       save([`${c.label}: инициатива изменена на ${e.init ?? "—"}`]);
     });
 

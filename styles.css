@@ -234,3 +234,9 @@
 .fz-card-slot { margin-top: 8px; border-top: 1px solid var(--background-modifier-border); padding-top: 6px; }
 .fz-card-slot-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
 .fz-card-slot .fz-card { max-width: 100%; margin: 0; font-size: 12px; }
+
+/* Перетаскивание строк инициативы */
+.fz-row[draggable="true"] { cursor: grab; }
+.fz-row.fz-dragging { opacity: 0.4; }
+.fz-row.fz-drop-before td { box-shadow: inset 0 2px 0 var(--text-accent); }
+.fz-row.fz-drop-after td { box-shadow: inset 0 -2px 0 var(--text-accent); }

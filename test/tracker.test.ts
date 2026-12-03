@@ -85,7 +85,7 @@ test("поиск блока энкаунтера по имени в тексте
   assert.equal(findEncounterSource(note, "Нет такого"), null);
 });
 
-import { addFromTable, rerollAll, startEncounter, tableEntriesOf } from "../src/tracker";
+import { addFromTable, moveInOrder, placeNewcomers, rerollAll, setInitiative, startEncounter, tableEntriesOf } from "../src/tracker";
 import { seededRng, Statblock } from "../src/core";
 
 const emptyHost = {
@@ -187,4 +187,123 @@ test("переброс в режиме 3d6 берёт боевую характ�
   // каждый d6 = 4 → 12 без натуральных 18/3
   assert.ok(list.length > 0);
   assert.ok(list.every((c) => st.entries[c.id].init === derive(c.sb).combat + c.sb.modifier + 12));
+});
+
+test("сброс в режиме «group»: три гоблина из таблицы получают одну инициативу", () => {
+  const st = startEncounter(blankState(), {
+    tables: tableEntriesOf(tableSrc),
+    resolve: resolveStub,
+    rng: seededRng(7),
+    party: null,
+    withTable: true,
+    grouping: "group",
+  });
+  const list = buildCombatants(emptyEnc, st, emptyHost);
+  const goblins = list.filter((c) => c.label.startsWith("Гоблин"));
+  assert.equal(goblins.length, 2);
+  assert.equal(st.entries[goblins[0].id].init, st.entries[goblins[1].id].init);
+});
+
+test("переброс в режиме «group»: одинаковые получают один бросок", () => {
+  const st = startEncounter(blankState(), {
+    tables: tableEntriesOf(tableSrc),
+    resolve: resolveStub,
+    rng: seededRng(9),
+    party: null,
+    withTable: true,
+    grouping: "each",
+  });
+  const list = buildCombatants(emptyEnc, st, emptyHost);
+  rerollAll(st, list, seededRng(11), "1d10", "group");
+  const goblins = list.filter((c) => c.label.startsWith("Гоблин"));
+  assert.equal(st.entries[goblins[0].id].init, st.entries[goblins[1].id].init);
+});
+
+test("перенос в порядке ходов: ход остаётся у того же участника", () => {
+  const st = blankState();
+  st.order = ["a", "b", "c", "d"];
+  st.entries = { a: { init: 1, hits: 0, stun: 0 }, b: { init: 2, hits: 0, stun: 0 }, c: { init: 3, hits: 0, stun: 0 }, d: { init: 4, hits: 0, stun: 0 } };
+  st.turn = 1; // ход у «b»
+
+  assert.equal(moveInOrder(st, "d", 0), true); // d перед a
+  assert.deepEqual(st.order, ["d", "a", "b", "c"]);
+  assert.equal(st.order[st.turn], "b");
+
+  assert.equal(moveInOrder(st, "a", 3), true); // a перед c (индекс 3 — перед последним элементом исходного порядка)
+  assert.deepEqual(st.order, ["d", "b", "a", "c"]);
+  assert.equal(st.order[st.turn], "b");
+
+  assert.equal(moveInOrder(st, "b", 1), false); // b и так перед a
+  assert.equal(moveInOrder(st, "b", 2), false); // b на своём месте
+  assert.equal(moveInOrder(st, "x", 0), false); // нет такого
+  assert.deepEqual(st.order, ["d", "b", "a", "c"]);
+
+  assert.equal(moveInOrder(st, "d", 4), true); // d в конец
+  assert.deepEqual(st.order, ["b", "a", "c", "d"]);
+  assert.equal(st.order[st.turn], "b");
+});
+
+const withInits = (order: string[], inits: Record<string, number>): EncounterState => {
+  const st = blankState();
+  st.order = [...order];
+  for (const id of order) st.entries[id] = { init: inits[id], hits: 0, stun: 0 };
+  return st;
+};
+
+test("без ручного порядка смена инициативы пересортировывает список", () => {
+  const st = withInits(["a", "b", "c"], { a: 5, b: 3, c: 1 });
+  setInitiative(st, "c", 10);
+  assert.deepEqual(st.order, ["c", "a", "b"]);
+});
+
+test("ручной порядок: смена инициативы не двигает участника", () => {
+  const st = withInits(["a", "b", "c"], { a: 5, b: 3, c: 1 });
+  moveInOrder(st, "c", 0);
+  assert.deepEqual(st.order, ["c", "a", "b"]);
+  setInitiative(st, "a", 0);
+  assert.deepEqual(st.order, ["c", "a", "b"]);
+  assert.equal(st.entries.a.init, 0);
+});
+
+test("ручной порядок: новичок встаёт за последним с инициативой не ниже своей, ход не меняется", () => {
+  const st = withInits(["a", "b", "c"], { a: 5, b: 3, c: 1 });
+  moveInOrder(st, "c", 0);
+  setInitiative(st, "a", 0); // [c(1), a(0), b(3)]
+  st.turn = st.order.indexOf("b");
+
+  st.order.push("d");
+  st.entries.d = { init: 2, hits: 0, stun: 0 };
+  placeNewcomers(st, ["d"]); // последний с init ≥ 2 — «b» → [c, a, b, d]
+  assert.deepEqual(st.order, ["c", "a", "b", "d"]);
+  assert.equal(st.order[st.turn], "b");
+
+  st.order.push("e");
+  st.entries.e = { init: 9, hits: 0, stun: 0 };
+  placeNewcomers(st, ["e"]); // никто не ≥ 9 → в начало
+  assert.deepEqual(st.order, ["e", "c", "a", "b", "d"]);
+  assert.equal(st.order[st.turn], "b");
+});
+
+test("ручной порядок сохраняется при «+» из таблицы", () => {
+  const st = startEncounter(blankState(), {
+    tables: [],
+    resolve: resolveStub,
+    rng: seededRng(5),
+    party: { name: "Отряд", members: ["Лана", "Тор", "Вин"] },
+    withTable: false,
+  });
+  const before = buildCombatants(emptyEnc, st, emptyHost);
+  moveInOrder(st, st.order[2], 0);
+  const orderBefore = [...st.order];
+  const known = new Set(Object.keys(st.entries));
+
+  addFromTable(st, buildCombatants(emptyEnc, st, emptyHost), {
+    tables: tableEntriesOf(JSON.stringify({ name: "x", combatants: ["Волк"] })),
+    resolve: resolveStub,
+    rng: seededRng(6),
+  });
+  const newIds = Object.keys(st.entries).filter((id) => !known.has(id));
+  assert.equal(newIds.length, 1);
+  assert.deepEqual(st.order.filter((id) => !newIds.includes(id)), orderBefore);
+  assert.ok(before.length === 3);
 });

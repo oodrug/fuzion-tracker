@@ -458,6 +458,40 @@ export function rollInitiative(sb: Statblock, rng: Rng, mode: InitiativeRoll = "
   return d10 + dexOf(sb);
 }
 
+/**
+ * Как бросать инициативу: каждому участнику отдельно («each») или один бросок на всех
+ * участников с одинаковым именем («group»).
+ */
+export type InitiativeGrouping = "each" | "group";
+
+/**
+ * Бросает инициативу для списка участников и возвращает значения по id.
+ * В режиме «group» участники с одинаковым именем (без учёта регистра) получают один бросок.
+ */
+export function rollInitiativeFor(
+  items: Array<{ id: string; sb: Statblock }>,
+  rng: Rng,
+  mode: InitiativeRoll = "1d10",
+  grouping: InitiativeGrouping = "each",
+): Map<string, number> {
+  const out = new Map<string, number>();
+  const byName = new Map<string, number>();
+  for (const it of items) {
+    if (grouping === "group") {
+      const key = it.sb.name.trim().toLowerCase();
+      let v = byName.get(key);
+      if (v === undefined) {
+        v = rollInitiative(it.sb, rng, mode);
+        byName.set(key, v);
+      }
+      out.set(it.id, v);
+    } else {
+      out.set(it.id, rollInitiative(it.sb, rng, mode));
+    }
+  }
+  return out;
+}
+
 /* ---------- состояния и партии ---------- */
 
 /** Состояние трекера. dexPenalty — штраф к DEX (отрицательный), снижает pEV и pMD. */
